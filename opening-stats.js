@@ -15,6 +15,7 @@ export function monthRange(day) {
 export function summarizeOpenings(events, month) {
     const users = new Map();
     for (const event of events) {
+        if (event.eventType === 'web_visit') continue;
         const email = String(event.email || '').trim().toLowerCase();
         if (!email || !/^\d{4}-\d{2}-\d{2}$/.test(event.day) || !event.day.startsWith(month + '-')) continue;
         const counts = users.get(email) || { total: 0, days: {} };
