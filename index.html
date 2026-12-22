@@ -209,6 +209,19 @@
         .online-client-card { min-width: 0; padding: 16px; border: 1px solid #065f46; border-radius: 14px; background: #0b1828; }
         .client-email, .client-device { overflow-wrap: anywhere; }
         .online-client-card p { font-size: 14px; margin: 0 0 10px; }
+        .web-stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 20px; }
+        .web-breakdown-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+        .web-stat-list { display: grid; gap: 10px; margin-top: 18px; }
+        .web-stat-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #253248; border-radius: 12px; background: #080f1f; font-size: 14px; }
+        .web-stat-row strong { color: #67e8f9; white-space: nowrap; }
+        .web-live-panel { margin-top: 0; }
+        .web-live-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+        .web-live-count { color: #6ee7b7; font-size: 13px; font-weight: 700; }
+        .web-live-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; margin-top: 18px; }
+        .web-live-card { min-width: 0; padding: 16px; border: 1px solid #164e63; border-radius: 14px; background: #080f1f; }
+        .web-live-card strong { display: block; color: #f8fafc; font-size: 15px; overflow-wrap: anywhere; }
+        .web-live-card p { margin: 8px 0 0; color: #94a3b8; font-size: 13px; overflow-wrap: anywhere; }
+        .web-live-status { display: inline-block; margin-top: 10px; padding: 4px 8px; border-radius: 999px; color: #67e8f9; border: 1px solid #155e75; background: #083344; font-size: 11px; font-weight: 800; }
         #confirmModal > div { max-height: calc(100dvh - 32px); overflow-y: auto; }
         @media (max-width: 1000px) {
             .subs-table, .subs-table tbody { display: block; width: 100%; }
@@ -250,6 +263,8 @@
             .subscriber-row { padding: 20px 18px; }
             .presence-button { min-height: 44px; font-size: 14px; }
             .summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+            .web-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .web-breakdown-grid { grid-template-columns: minmax(0, 1fr); }
             .stat-card { padding: 14px 10px; }
             .stat-card p { font-size: 12px; }
             .stat-card strong { font-size: 25px; }
@@ -356,6 +371,10 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M21 21v-3a6 6 0 0 0-3-5"/></svg>
             <span>Clientes</span>
         </button>
+        <button type="button" id="navStats" class="nav-button" aria-controls="statsSection" onclick="showSection('stats')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 19V5M4 19h17M8 15v-4M13 15V7M18 15V3"/></svg>
+            <span>Estadísticas</span>
+        </button>
     </nav>
 
     <main class="panel-main">
@@ -413,6 +432,39 @@
                     <p class="help-note"><strong>Un cliente, varios accesos.</strong><br>Cada acceso conserva su suscripción de ₡3.000 al mes por dispositivo. Adminístralos desde la ficha del cliente.</p>
                 </aside>
             </div>
+        </section>
+
+        <section id="statsSection" aria-labelledby="statsHeading" hidden>
+            <div class="section-heading">
+                <div><p class="eyebrow">Actividad del sitio web</p><h2 id="statsHeading" tabindex="-1">Estadísticas de Boxplay TV</h2><p>Visitas, procedencia aproximada y actividad del reproductor. No incluye IPTV.</p></div>
+                <button type="button" class="btn-secondary" onclick="renderWebStats()">Actualizar vista</button>
+            </div>
+            <div class="summary-grid web-stats-grid">
+                <div class="stat-card"><p>Visitantes únicos hoy</p><strong id="webVisitorsToday">—</strong></div>
+                <div class="stat-card"><p>Visitantes únicos este mes</p><strong id="webVisitorsMonth">—</strong></div>
+                <div class="stat-card active"><p>Sesiones conectadas ahora</p><strong id="webOnlineNow">—</strong></div>
+                <div class="stat-card revenue"><p>Reproductores abiertos ahora</p><strong id="webPlayersNow">—</strong></div>
+            </div>
+            <div class="web-breakdown-grid">
+                <article class="summary-card">
+                    <h3>Países de hoy</h3>
+                    <div id="webCountries" class="web-stat-list"><p class="presence-caption">Consultando visitas…</p></div>
+                </article>
+                <article class="summary-card">
+                    <h3>Ciudades aproximadas</h3>
+                    <div id="webCities" class="web-stat-list"><p class="presence-caption">Consultando visitas…</p></div>
+                </article>
+                <article class="summary-card">
+                    <h3>Dispositivos de hoy</h3>
+                    <div id="webDevices" class="web-stat-list"><p class="presence-caption">Consultando visitas…</p></div>
+                </article>
+            </div>
+            <article class="summary-card web-live-panel">
+                <div class="web-live-heading"><h3>Actividad en este momento</h3><span id="webConfirmedPlaying" class="web-live-count">— reproducciones confirmadas</span></div>
+                <div id="webPlayersList" class="web-live-list"><p class="presence-caption">Esperando sesiones web…</p></div>
+            </article>
+            <p id="webStatsStatus" class="presence-caption" role="status">Conectando con las estadísticas web…</p>
+            <p class="help-note">La ciudad y el país se estiman mediante la dirección IP; pueden ser inexactos, especialmente con VPN o redes móviles. No se guarda la dirección IP. En reproductores externos (Drive/OK.ru), se muestra el reproductor abierto; la reproducción y pausa solo se confirman en videos HTML5 compatibles.</p>
         </section>
 
         <section id="usersSection" aria-labelledby="usersHeading" hidden>
@@ -496,12 +548,15 @@
     });
 
     window.showSection = (section) => {
-        const users = section !== 'home';
-        for (const name of ['home', 'users', 'client']) document.getElementById(name + 'Section').hidden = section !== name;
-        document.getElementById('navHome').removeAttribute('aria-current');
-        document.getElementById('navUsers').removeAttribute('aria-current');
-        document.getElementById(users ? 'navUsers' : 'navHome').setAttribute('aria-current', 'page');
-        document.getElementById(section + 'Heading').focus({ preventScroll: true });
+        const validSections = ['home', 'users', 'client', 'stats'];
+        if (!validSections.includes(section)) return;
+        for (const name of validSections) document.getElementById(name + 'Section').hidden = section !== name;
+        for (const id of ['navHome', 'navUsers', 'navStats']) document.getElementById(id).removeAttribute('aria-current');
+        const activeNav = section === 'home' ? 'navHome' : section === 'stats' ? 'navStats' : 'navUsers';
+        document.getElementById(activeNav).setAttribute('aria-current', 'page');
+        const heading = document.getElementById(section + 'Heading');
+        if (heading) heading.focus({ preventScroll: true });
+        if (section === 'stats') window.renderWebStats?.();
         window.scrollTo({ top: 0, behavior: 'instant' });
     };
 </script>
