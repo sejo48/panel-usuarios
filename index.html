@@ -596,6 +596,7 @@
     let openingsMonth = '';
     let openingsDay = '';
     let openingCounts = new Map();
+    let latestOpeningEvents = [];
 
     function openingStats(email) {
         if (openingsState !== 'ready') return null;
@@ -628,10 +629,12 @@
             try {
                 openingsUnsubscribe = onSnapshot(query(collection(db, 'aperturas'), where('day', '>=', start), where('day', '<', end)), snapshot => {
                     if (month !== openingsMonth) return;
-                    openingCounts = summarizeOpenings(snapshot.docs.map(item => item.data()), month);
+                    latestOpeningEvents = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+                    openingCounts = summarizeOpenings(latestOpeningEvents.filter(item => item.eventType !== 'web_visit'), month);
                     openingsState = 'ready';
-                    status.textContent = `Aperturas de ${month} · Hora de Costa Rica.`;
+                    status.textContent = `Aperturas de suscriptores y visitas web de ${month} · Hora de Costa Rica.`;
                     window.renderList();
+                    renderWebStats();
                 }, error => {
                     if (month !== openingsMonth) return;
                     openingsState = 'error';
@@ -654,6 +657,83 @@
         const age = Date.now() - Number(item.lastSeenMs);
         return Number(item.lastSeenMs) > 0 && age >= 0 && age <= 90000;
     };
+
+    function renderWebStats() {
+        const today = costaRicaDay();
+        const month = today.slice(0, 7);
+        const monthVisits = latestOpeningEvents.filter(item =>
+            item.eventType === 'web_visit' && String(item.day || '').startsWith(month)
+        );
+        const todayVisits = monthVisits.filter(item => item.day === today);
+        const uniqueMonth = new Set(monthVisits.map(item => item.visitorId || item.deviceId).filter(Boolean)).size;
+        const liveSessions = presenceState === 'ready'
+            ? latestPresence.filter(item => item.kind === 'web_visitor' && isRecentPresence(item))
+            : [];
+        const openPlayers = liveSessions.filter(item => item.playerOpen === true && item.movieTitle);
+        const confirmedPlaying = openPlayers.filter(item => item.playbackStatus === 'playing');
+
+        const setText = (id, value) => {
+            const node = document.getElementById(id);
+            if (node) node.textContent = String(value);
+        };
+        setText('webVisitorsToday', todayVisits.length);
+        setText('webVisitorsMonth', uniqueMonth);
+        setText('webOnlineNow', presenceState === 'ready' ? liveSessions.length : '—');
+        setText('webPlayersNow', presenceState === 'ready' ? openPlayers.length : '—');
+        setText('webConfirmedPlaying', presenceState === 'ready'
+            ? confirmedPlaying.length + ' reproducciones confirmadas'
+            : 'Consultando reproducciones…');
+
+        const renderBreakdown = (id, records, getLabel) => {
+            const container = document.getElementById(id);
+            if (!container) return;
+            const counts = new Map();
+            for (const record of records) {
+                const label = String(getLabel(record) || 'No identificado').trim() || 'No identificado';
+                counts.set(label, (counts.get(label) || 0) + 1);
+            }
+            const rows = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+            container.innerHTML = rows.length
+                ? rows.map(([label, count]) => `<div class="web-stat-row"><span>${escapeHTML(label)}</span><strong>${count}</strong></div>`).join('')
+                : '<p class="presence-caption">Todavía no hay datos para mostrar.</p>';
+        };
+        renderBreakdown('webCountries', todayVisits, item => item.countryName);
+        renderBreakdown('webCities', todayVisits, item => [item.cityName, item.countryName].filter(Boolean).join(', '));
+        renderBreakdown('webDevices', todayVisits, item => item.deviceType);
+
+        const playersContainer = document.getElementById('webPlayersList');
+        if (playersContainer) {
+            if (presenceState !== 'ready') {
+                playersContainer.innerHTML = '<p class="presence-caption">Conectando con las sesiones web…</p>';
+            } else if (!liveSessions.length) {
+                playersContainer.innerHTML = '<p class="presence-caption">No hay visitantes activos en la página en este momento.</p>';
+            } else {
+                playersContainer.innerHTML = liveSessions.map(item => {
+                    const title = item.playerOpen && item.movieTitle ? item.movieTitle : 'Navegando por Boxplay TV';
+                    const location = [item.cityName, item.countryName].filter(Boolean).join(', ') || 'Ubicación no disponible';
+                    const status = item.playbackStatus === 'playing' ? 'Reproduciendo' :
+                        item.playbackStatus === 'paused' ? 'En pausa' :
+                        item.playbackStatus === 'ended' ? 'Finalizado' :
+                        item.playerOpen ? 'Reproductor abierto' : 'Navegando';
+                    return `<article class="web-live-card">
+                        <strong>${escapeHTML(title)}</strong>
+                        <p>${escapeHTML(location)} · ${escapeHTML(item.deviceType || 'Dispositivo no identificado')}</p>
+                        <span class="web-live-status">${escapeHTML(status)}</span>
+                    </article>`;
+                }).join('');
+            }
+        }
+
+        const status = document.getElementById('webStatsStatus');
+        if (status) {
+            if (openingsState !== 'ready' || presenceState !== 'ready') {
+                status.textContent = 'Parte de las estadísticas todavía se está conectando. Revisa los permisos de Firestore para aperturas y presencia.';
+            } else {
+                status.textContent = `Datos de ${today} · Hora de Costa Rica. Las sesiones se consideran activas durante 90 segundos desde el último latido.`;
+            }
+        }
+    }
+    window.renderWebStats = renderWebStats;
 
     function connectionFor(email) {
         if (presenceState !== 'ready') return {
@@ -683,7 +763,7 @@
 
     function renderPresence() {
         refreshOpeningCalendar();
-        const online = presenceState === 'ready' ? latestPresence.filter(isRecentPresence) : [];
+        const online = presenceState === 'ready' ? latestPresence.filter(item => item.kind !== 'web_visitor' && isRecentPresence(item)) : [];
         const container = document.getElementById('onlineClients');
         const count = document.getElementById('onlineCount');
         const status = document.getElementById('presenceStatus');
@@ -713,6 +793,7 @@
             }).join('');
         }
         status.textContent = `Última actualización: ${new Date().toLocaleTimeString('es-CR', { timeZone: 'America/Costa_Rica', hour12: false })}. El estado puede tardar hasta 90 segundos en cambiar a desconectado.`;
+        renderWebStats();
     }
 
     function iniciarEscuchaPresencia() {
