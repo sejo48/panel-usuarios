@@ -676,8 +676,8 @@
             const node = document.getElementById(id);
             if (node) node.textContent = String(value);
         };
-        setText('webVisitorsToday', todayVisits.length);
-        setText('webVisitorsMonth', uniqueMonth);
+        setText('webVisitorsToday', openingsState === 'ready' ? todayVisits.length : '—');
+        setText('webVisitorsMonth', openingsState === 'ready' ? uniqueMonth : '—');
         setText('webOnlineNow', presenceState === 'ready' ? liveSessions.length : '—');
         setText('webPlayersNow', presenceState === 'ready' ? openPlayers.length : '—');
         setText('webConfirmedPlaying', presenceState === 'ready'
@@ -687,6 +687,12 @@
         const renderBreakdown = (id, records, getLabel) => {
             const container = document.getElementById(id);
             if (!container) return;
+            if (openingsState !== 'ready') {
+                container.innerHTML = '<p class="presence-caption">' +
+                    (openingsState === 'error' ? 'No se pudieron consultar las visitas.' : 'Consultando visitas…') +
+                    '</p>';
+                return;
+            }
             const counts = new Map();
             for (const record of records) {
                 const label = String(getLabel(record) || 'No identificado').trim() || 'No identificado';
@@ -698,7 +704,7 @@
                 : '<p class="presence-caption">Todavía no hay datos para mostrar.</p>';
         };
         renderBreakdown('webCountries', todayVisits, item => item.countryName);
-        renderBreakdown('webCities', todayVisits, item => [item.cityName, item.countryName].filter(Boolean).join(', '));
+        renderBreakdown('webCities', todayVisits, item => [item.cityName, item.regionName, item.countryName].filter(Boolean).join(', '));
         renderBreakdown('webDevices', todayVisits, item => item.deviceType);
 
         const playersContainer = document.getElementById('webPlayersList');
@@ -710,7 +716,7 @@
             } else {
                 playersContainer.innerHTML = liveSessions.map(item => {
                     const title = item.playerOpen && item.movieTitle ? item.movieTitle : 'Navegando por Boxplay TV';
-                    const location = [item.cityName, item.countryName].filter(Boolean).join(', ') || 'Ubicación no disponible';
+                    const location = [item.cityName, item.regionName, item.countryName].filter(Boolean).join(', ') || 'Ubicación no disponible';
                     const status = item.playbackStatus === 'playing' ? 'Reproduciendo' :
                         item.playbackStatus === 'paused' ? 'En pausa' :
                         item.playbackStatus === 'ended' ? 'Finalizado' :
